@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import gsap from "gsap";
 
@@ -43,14 +43,29 @@ export default function Carousel() {
   const itemsRef = useRef([]);
   const loaderRef = useRef(null);
   const liveRef = useRef(null);
-  const cutRef = useRef(null);
-  // Per side: the box that positions the lockup, the filtered wrapper the goo
-  // happens inside, the two rows that melt within it, and one more row outside
-  // for words carrying over unchanged. See ring/meta.js.
+  const pickProjectRef = useRef(null);
+  const [openProject, setOpenProject] = useState(null);
+  const dialogOpenRef = useRef(false);
+  const closeButtonRef = useRef(null);
+  const returnFocusRef = useRef(null);
+  // Per side: the box that positions the lockup and its single live row.
   const metaRef = useRef({
-    left: { box: null, goo: null, layers: [], plain: null },
-    right: { box: null, goo: null, layers: [], plain: null },
+    left: { box: null, plain: null },
+    right: { box: null, plain: null },
   });
+
+  useEffect(() => {
+    dialogOpenRef.current = openProject !== null;
+    if (openProject === null) {
+      returnFocusRef.current?.focus?.();
+      returnFocusRef.current = null;
+      return;
+    }
+
+    returnFocusRef.current = document.activeElement;
+    const frame = requestAnimationFrame(() => closeButtonRef.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [openProject]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -120,7 +135,7 @@ export default function Carousel() {
       uK: { value: params.goo },
       uWobble: { value: params.wobble },
       uTime: { value: 0 },
-      uColor: { value: new THREE.Color("#0a0a0a") },
+      uColor: { value: new THREE.Color("#141414") },
       uAtlas: { value: blankTexture() }, // placeholder so the sampler is bound
       uGrid: { value: new THREE.Vector2(1, 1) },
       uBlend: { value: params.blend },
@@ -138,7 +153,7 @@ export default function Carousel() {
       uTag: { value: new THREE.Vector4() },
       uTagP: { value: new THREE.Vector4() },
       uTagQ: { value: new THREE.Vector4() },
-      uPage: { value: new THREE.Color("#fafafa") },
+      uPage: { value: new THREE.Color("#000000") },
     };
 
     const mesh = new THREE.Mesh(
@@ -165,7 +180,6 @@ export default function Carousel() {
         groups: metaRef.current,
         list: listEl,
         loader: loaderEl,
-        cut: cutRef.current,
         live: liveRef.current,
       },
       params,
@@ -333,8 +347,8 @@ export default function Carousel() {
       const target = base + Math.round((state.spin - base) / TAU) * TAU;
 
       const slots = Math.abs(target - state.spin) / slot;
-      // Already there. Opening the project belongs here eventually.
-      if (slots < 0.01) return;
+      // If it is already facing front, the caller can open the project.
+      if (slots < 0.01) return false;
 
       spinVel = 0;
       settling = false;
@@ -350,6 +364,31 @@ export default function Carousel() {
           picking = false;
         },
       });
+      return true;
+    };
+
+    // Art is dealt by ring slot, not plane index. Keep this one mapping shared
+    // by both the frame layout and list navigation so atlas cells, fan order
+    // and imageOffset cannot drift apart.
+    const cellOf = (slot, imgOff = Math.round(params.imageOffset)) =>
+      imageCount > 0
+        ? (((imgOff - slot) % imageCount) + imageCount) % imageCount
+        : 0;
+
+    // PROJECTS is ordered by atlas cell while planes are numbered in fan order
+    // (0,+1,-1,+2,-2...). Resolve a list item back to the plane wearing that
+    // cell before calling pick(), otherwise every other item jumps incorrectly.
+    pickProjectRef.current = (cell) => {
+      if (!interactive || imageCount <= 0) return;
+      const count = Math.round(params.count);
+      const imgOff = Math.round(params.imageOffset);
+      for (let i = 0; i < count; i++) {
+        const slot = signedOffset(i);
+        if (cellOf(slot, imgOff) === cell) {
+          pick(i);
+          return;
+        }
+      }
     };
 
     /* ------------------------------------------------------------ pointer */
@@ -406,7 +445,7 @@ export default function Carousel() {
     };
 
     const onWheel = (e) => {
-      if (!interactive) return;
+      if (!interactive || dialogOpenRef.current) return;
       e.preventDefault();
       // Trackpads send horizontal deltas too; take whichever dominates.
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
@@ -479,16 +518,48 @@ export default function Carousel() {
     // only ever lands on the card the tag was offering.
     const onClick = () => {
       if (!interactive || pointerTravel >= 5 || over < 0) return;
-      pick(over);
+      const moved = pick(over);
+      if (!moved && shown >= 0) setOpenProject(shown);
     };
 
-    container.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("wheel", onWheel, { passive: false });
     container.addEventListener("pointerdown", onPointerDown);
     container.addEventListener("pointermove", onPointerMove);
     container.addEventListener("pointerup", onPointerUp);
     container.addEventListener("pointercancel", onPointerUp);
     container.addEventListener("pointerleave", onPointerLeave);
     container.addEventListener("click", onClick);
+
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        setOpenProject(null);
+        return;
+      }
+      if (dialogOpenRef.current) return;
+      if (!interactive || shown < 0 || imageCount <= 0) return;
+
+      if (e.key === "Enter") {
+        // Let focused controls perform their native activation. In particular,
+        // a project-list button must navigate to its own project rather than
+        // opening whichever card is currently centred.
+        if (e.target instanceof HTMLElement && e.target.closest("button")) {
+          return;
+        }
+        e.preventDefault();
+        setOpenProject(shown);
+        return;
+      }
+
+      let delta = 0;
+      if (e.key === "ArrowDown" || e.key === "ArrowRight") delta = 1;
+      if (e.key === "ArrowUp" || e.key === "ArrowLeft") delta = -1;
+      if (!delta) return;
+
+      e.preventDefault();
+      const next = (shown + delta + imageCount) % imageCount;
+      pickProjectRef.current?.(next);
+    };
+    window.addEventListener("keydown", onKeyDown);
 
     const updatePointer = (dt) => {
       // Held off until the entry finishes, so the cursor cannot soften the
@@ -588,7 +659,6 @@ export default function Carousel() {
         const el = items[i];
         if (!el) continue;
         const on = i === shown;
-        el.style.opacity = on ? "1" : "0.2";
         if (on) el.setAttribute("aria-current", "true");
         else el.removeAttribute("aria-current");
       }
@@ -685,15 +755,9 @@ export default function Carousel() {
       let frontD = 1e9;
       let frontCell = 0;
 
-      // Art is dealt by ring slot, not plane index. Planes are numbered in fan
-      // order, so dealing by index puts every other project side by side and
-      // steps the column two names per slot. Negated because turning the ring
-      // forward walks the front slot backwards.
+      // Cache the live GUI value once for this frame. `cellOf` owns the actual
+      // mapping and is shared with project-list navigation above.
       const imgOff = Math.round(params.imageOffset);
-      const cellOf = (slot) =>
-        imageCount > 0
-          ? (((imgOff - slot) % imageCount) + imageCount) % imageCount
-          : 0;
 
       // Which card the cursor is on. Independent of the hover falloff above:
       // turning the goo off should not take the tag with it.
@@ -706,7 +770,7 @@ export default function Carousel() {
         const sIdx = signedOffset(i);
         const n = Math.abs(sIdx);
         const u = i === 0 ? clamp01(state.progress) : travel[n];
-        const cell = cellOf(sIdx);
+        const cell = cellOf(sIdx, imgOff);
 
         const angle = seedAngle + Math.sign(sIdx) * step * cum[n] + state.spin;
         const px = Math.cos(angle) * Rnow + cx;
@@ -807,8 +871,8 @@ export default function Carousel() {
         // Cards never overlap once formed, so the first hit is the only hit.
         if (probe && overI < 0) {
           const rot = uniforms.uRot.value[i];
-          const qx = cursor.x - (px + leanX[i] + pushX);
-          const qy = cursor.y - (py + leanY[i] + pushY);
+          const qx = pointer.x - (px + leanX[i] + pushX);
+          const qy = pointer.y - (py + leanY[i] + pushY);
           const cr = Math.cos(rot);
           const sr = Math.sin(rot);
           if (
@@ -831,6 +895,8 @@ export default function Carousel() {
       }
 
       over = overI;
+      renderer.domElement.style.cursor =
+        over >= 0 && !coarse ? "pointer" : "default";
       // Both tests, not either: the width covers a small window on a mouse,
       // `coarse` covers a large tablet. Re-tested every frame so a window
       // dragged across the threshold resolves instead of stranding the tag.
@@ -846,8 +912,8 @@ export default function Carousel() {
       // Carried every frame whether present or not, so the tag is already in
       // the right place the moment it is asked to appear.
       uniforms.uTag.value.set(
-        cursor.x + params.tagX,
-        cursor.y + params.tagY,
+        pointer.x + params.tagX,
+        pointer.y + params.tagY,
         tag.box.sx,
         tag.box.sy,
       );
@@ -1151,7 +1217,6 @@ export default function Carousel() {
               replay,
               refit,
               styleMeta,
-              setThreshold: meta.setThreshold,
               rebuildText: () => {
                 splitText.build();
                 replay();
@@ -1276,7 +1341,9 @@ export default function Carousel() {
       renderer.setAnimationLoop(null);
 
       window.removeEventListener("resize", onResize);
-      container.removeEventListener("wheel", onWheel);
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKeyDown);
+      pickProjectRef.current = null;
       container.removeEventListener("pointerdown", onPointerDown);
       container.removeEventListener("pointermove", onPointerMove);
       container.removeEventListener("pointerup", onPointerUp);
@@ -1316,40 +1383,36 @@ export default function Carousel() {
           is the carousel. */}
       <div ref={containerRef} className="fixed inset-0 touch-none" />
 
-      {/* Never takes the pointer: the canvas underneath handles the wheel and
-          the drag, and the column has no business interrupting a throw that
-          happens to pass under it. Sized from styleMeta, not a class, so it
-          takes the narrow bump with every other label. */}
+      {/* The project column is an actual navigation control. Wheel events are
+          listened for on window, so hovering a button does not interrupt the
+          carousel's scroll interaction. */}
       <ul
         ref={listRef}
         aria-label="Projects"
         style={{
-          fontFamily: '"Satoshi", ui-sans-serif, system-ui, sans-serif',
+          fontFamily: '"Instrument Serif", Georgia, serif',
         }}
-        className="pointer-events-none fixed right-[12vw] top-[2.4vh] z-10 flex flex-col items-start text-right leading-[1.4] tracking-[0.01em] text-[#0a0a0a] opacity-0 max-sm:hidden"
+        className="fixed right-[12vw] top-[2.4vh] z-20 flex flex-col items-start text-right leading-[1.4] tracking-[0.01em] text-[#f5f5f2] opacity-0 max-sm:hidden"
       >
         {PROJECTS.map((p, i) => (
-          <li
-            key={p.file}
-            ref={(el) => {
-              itemsRef.current[i] = el;
-            }}
-            // No transition, deliberately: the colour turns over the moment
-            // the ring passes the halfway point between two slots.
-            style={{ opacity: 0.2 }}
-          >
-            {p.name}
+          <li key={p.file}>
+            <button
+              ref={(el) => {
+                itemsRef.current[i] = el;
+              }}
+              type="button"
+              onClick={() => pickProjectRef.current?.(i)}
+              className="project-index-button cursor-pointer border-0 bg-transparent p-0 text-left focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white"
+            >
+              {p.name}
+            </button>
           </li>
         ))}
       </ul>
 
-      {/* Three rows per side, identical in structure and all carrying both
-          words: two inside the filtered wrapper that melt into each other, and
-          one outside it for words carrying over unchanged. Which row paints
-          what is decided per change — see ring/meta.js.
-
-          Hidden from the accessibility tree; a card is announced once, in
-          full, from the live region below. */}
+      {/* One row per side. The content fades out with a small upward move,
+          swaps, then fades in from below. Hidden from the accessibility tree;
+          the live region below announces the project once, in full. */}
       {[
         { side: "left", justify: "flex-start" },
         { side: "right", justify: "flex-end" },
@@ -1369,30 +1432,8 @@ export default function Carousel() {
               metaRef.current[side].box = el;
             }}
             aria-hidden="true"
-            className="pointer-events-none fixed top-1/2 z-10 -translate-y-1/2 tracking-[-0.01em] text-[#0a0a0a]"
+            className="pointer-events-none fixed top-1/2 z-10 -translate-y-1/2 tracking-[-0.01em] text-[#f5f5f2]"
           >
-            <span
-              ref={(el) => {
-                metaRef.current[side].goo = el;
-              }}
-              className="absolute inset-0"
-              // Promoted up front, so switching the goo on and off is not also
-              // a compositor layer being created and thrown away.
-              style={{ willChange: "filter" }}
-            >
-              {[0, 1].map((i) => (
-                <span
-                  key={i}
-                  ref={(el) => {
-                    metaRef.current[side].layers[i] = el;
-                  }}
-                  className="absolute inset-0 flex items-center"
-                  style={{ justifyContent: justify }}
-                >
-                  {row}
-                </span>
-              ))}
-            </span>
             <span
               ref={(el) => {
                 metaRef.current[side].plain = el;
@@ -1410,41 +1451,51 @@ export default function Carousel() {
       <div
         ref={loaderRef}
         aria-hidden="true"
-        className="pointer-events-none fixed left-1/2 z-10 -translate-x-1/2 tracking-[-0.01em] text-[#0a0a0a]"
+        className="pointer-events-none fixed left-1/2 z-10 -translate-x-1/2 tracking-[-0.01em] text-[#f5f5f2]"
       />
 
       <div ref={liveRef} aria-live="polite" className="sr-only" />
 
-      {/* Alpha multiplied up hard and biased down, so a pixel is either fully
-          opaque or gone. That is what fuses two blurred words into one
-          silhouette instead of laying them over each other. Region is
-          oversized because the blur bleeds well outside the text's own box. */}
-      <svg
-        aria-hidden="true"
-        className="pointer-events-none absolute h-0 w-0"
-        focusable="false"
-      >
-        <defs>
-          <filter
-            id="name-goo"
-            x="-20%"
-            y="-100%"
-            width="140%"
-            height="300%"
-            colorInterpolationFilters="sRGB"
+      {openProject !== null && PROJECTS[openProject] ? (
+        <div className="fixed inset-0 z-30 flex items-end bg-black/80 p-5 sm:items-center sm:justify-center sm:p-10">
+          <button
+            type="button"
+            aria-label="Close project details"
+            tabIndex={-1}
+            onClick={() => setOpenProject(null)}
+            className="absolute inset-0 cursor-default border-0 bg-transparent p-0"
+          />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-dialog-title"
+            className="relative z-10 w-full max-w-[680px] border border-white/20 bg-black p-6 text-[#f5f5f2] shadow-2xl sm:p-9"
           >
-            <feColorMatrix
-              ref={cutRef}
-              in="SourceGraphic"
-              type="matrix"
-              values="1 0 0 0 0
-                      0 1 0 0 0
-                      0 0 1 0 0
-                      0 0 0 255 -140"
-            />
-          </filter>
-        </defs>
-      </svg>
+            <button
+              ref={closeButtonRef}
+              type="button"
+              aria-label="Close project details"
+              onClick={() => setOpenProject(null)}
+              className="absolute right-5 top-5 cursor-pointer border-0 bg-transparent p-0 text-base leading-none text-white/70 transition-opacity hover:text-white focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-white"
+            >
+              Close
+            </button>
+            <p className="mb-12 text-base text-white/55">
+              {String(openProject + 1).padStart(2, "0")}
+            </p>
+            <h2
+              id="project-dialog-title"
+              className="max-w-[85%] text-[clamp(42px,7vw,92px)] leading-[0.9] tracking-[-0.02em]"
+            >
+              {PROJECTS[openProject].name}
+            </h2>
+            <div className="mt-10 flex items-end justify-between gap-8 border-t border-white/15 pt-4 text-base">
+              <span>{PROJECTS[openProject].type}</span>
+              <span>{PROJECTS[openProject].year}</span>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </>
   );
 }

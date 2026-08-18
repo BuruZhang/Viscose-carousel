@@ -53,7 +53,7 @@ export function defaultParams() {
     tightName: 1.5, // the name is the only label left, so it takes the billing
     tightNameBottom: 16, // px
     tightNameRight: 16, // px
-    tightMetaWidth: 70, // vw of box, and so of filter region, around it
+    tightMetaWidth: 70, // vw of the bottom-right lockup box
 
     // -- geometry, all at the reference window ---------------------------
     planeSize: 90, // long edge in px; aspect locked at 1.5 : 1
@@ -107,10 +107,10 @@ export function defaultParams() {
     // -- the intro heading, in the scene ---------------------------------
     text: "Works '26",
     textSize: 41,
-    textFont: "PP Neue Montreal",
+    textFont: "Instrument Serif",
     textWeight: 400,
     textTracking: 0, // em
-    textColor: "#0a0a0a",
+    textColor: "#f5f5f2",
     textAt: 0.42, // fraction of the spread
     textTime: 0.95,
     textStagger: 0.015,
@@ -127,22 +127,18 @@ export function defaultParams() {
     metaRight: 5.5,
     metaGapL: 4.7,
     metaGapR: 3.6,
-    metaWidth: 34, // this box is the filter region
+    metaWidth: 34, // vw of each metadata lockup box
     nameSize: (24 / 1440) * 100, // vw, quoted at 1440
-    nameFont: "Satoshi",
-    nameWeight: 500,
+    nameFont: "Instrument Serif",
+    nameWeight: 400,
     idxSize: (16 / 1440) * 100, // a step lighter and smaller than the name
-    idxFont: "Geist",
+    idxFont: "Instrument Serif",
     idxWeight: 400,
     listSize: 0.9, // vw; the column's line height is unitless so rows follow
 
-    // The morph between one card's words and the next.
-    nameMorphTime: 1.2,
-    nameEase: "circ.out",
-    nameBlur: 8.5, // px the outgoing word smears to before it lets go
-    nameEdge: 400, // alpha gain — how abruptly the threshold sets
-    nameCut: 0.33, // and the alpha it sets at
-    nameSoften: 0.35, // px of blur after it, standing in for antialiasing
+    // The fade + vertical move between one card's words and the next.
+    nameMorphTime: 0.22,
+    nameEase: "power2.out",
 
     // -- glass lip along the top and bottom ------------------------------
     glass: true,
@@ -186,15 +182,15 @@ export function defaultParams() {
     tagFrom: 1024, // viewport width it needs; below that there is no cursor
     tagText: "View",
     tagSize: 14,
-    tagWeight: 500,
+    tagWeight: 400,
     tagArrow: 14, // px, the svg in /public
     tagGap: 6,
     // Offset off the cursor deliberately: sitting under it, the tag covers
     // the thing being pointed at. World px, so +y is up like posY.
-    tagX: 64,
-    tagY: -38,
-    tagFrost: 0.16,
-    tagRim: 0.02,
+    tagX: 22,
+    tagY: -18,
+    tagFrost: 0.24,
+    tagRim: 0.08,
     tagRefract: 39.5,
 
     // -- honey between neighbouring planes --------------------------------

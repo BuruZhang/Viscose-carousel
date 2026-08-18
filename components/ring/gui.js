@@ -12,8 +12,7 @@ import { TAU } from "./utils";
  * `replay` for anything baked into the entry timeline when it is built.
  */
 export function mountGui(GUI, { params, state, info, actions }) {
-  const { replay, refit, styleMeta, setThreshold, rebuildText, rebuildTag } =
-    actions;
+  const { replay, refit, styleMeta, rebuildText, rebuildTag } = actions;
 
   const gui = new GUI({ title: "ring" });
 
@@ -125,9 +124,9 @@ export function mountGui(GUI, { params, state, info, actions }) {
   text.add(params, "text").onFinishChange(rebuildText);
   text.add(params, "textSize", 8, 200, 1).onChange(rebuildText);
   text
-    // Only families with an @font-face block in globals.css — anything else
-    // silently falls back to system sans and looks like a bug.
-    .add(params, "textFont", ["PP Neue Montreal", "Satoshi", "Geist"])
+    // Only families loaded by the root layout — anything else silently falls
+    // back to system sans and looks like a bug.
+    .add(params, "textFont", ["Instrument Serif"])
     .name("family")
     .onChange(rebuildText);
   text.add(params, "textWeight", { Light: 300, Regular: 400 }).onChange(rebuildText); // prettier-ignore
@@ -161,12 +160,8 @@ export function mountGui(GUI, { params, state, info, actions }) {
   onMeta("listSize", 0.3, 4, 0.01, "column size (vw)");
   meta.add(params, "nameWeight", WEIGHTS).name("name weight").onChange(styleMeta); // prettier-ignore
   meta.add(params, "idxWeight", WEIGHTS).name("number weight").onChange(styleMeta); // prettier-ignore
-  meta.add(params, "nameMorphTime", 0.1, 4, 0.05).name("morph time");
+  meta.add(params, "nameMorphTime", 0.1, 1, 0.01).name("transition time");
   meta.add(params, "nameEase", EASES).name("ease");
-  meta.add(params, "nameBlur", 0, 40, 0.5).name("smear");
-  meta.add(params, "nameEdge", 8, 800, 1).name("threshold gain").onChange(setThreshold); // prettier-ignore
-  meta.add(params, "nameCut", 0.05, 0.95, 0.01).name("threshold cut").onChange(setThreshold); // prettier-ignore
-  meta.add(params, "nameSoften", 0, 3, 0.05).name("soften");
   // Re-announces whatever is already at the front, so the morph can be watched
   // without spinning to a new card each time.
   meta.add({ again: actions.replayMeta }, "again").name("play again");

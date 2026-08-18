@@ -107,27 +107,17 @@ The rates are lopsided on purpose. Cards take up a lean quickly and let go of
 it slowly. Equal rates read as a mechanism following your cursor. The gap
 between them reads as something thick being dragged through.
 
-## The same trick, twice
+## Keep the goo where it belongs
 
 ![The carousel at rest: the front card centred, its number and name to the
 left, discipline and year to the right, and the full index top
 right](docs/carousel.png)
 
-The type either side of the ring changes as the carousel turns, and it doesn't
-crossfade. It melts, same as the cards do.
-
-It can't use the shader though, because it's DOM text. So it does the same
-thing in a completely different medium. Two copies of the words are stacked,
-one blurred out as the other blurs in, and the pair get run through an alpha
-threshold that forces everything above a cut fully opaque and drops the rest.
-
-Two soft edges drifting past each other cross that cut as one shape.
-
-Which is the same idea as the smooth minimum wearing different clothes.
-Soften, then re-harden. Blur is the softening, the threshold is the
-re-hardening. In the shader it's `smin` and an antialiased edge. Same
-principle in two unrelated technologies, and I only noticed they were the same
-thing after I'd built both.
+The card field still melts and strings threads in WebGL. The DOM metadata now
+stays deliberately quieter: the current row fades and moves up by six pixels,
+its content swaps, and the next row fades in from six pixels below. Keeping the
+transition around 220 ms preserves the hierarchy — the shader owns the viscous
+gesture while the labels remain readable during fast navigation.
 
 ## Stuff that only showed up once it moved
 
@@ -154,20 +144,17 @@ animation played, which reads as a hang. Now it counts `min(assets loaded,
 animation progress)`, and the ring launches on the exact frame it reads 100.
 The number landing and the ring moving are the same event.
 
-**A word that isn't changing shouldn't melt.** Two projects from the same year
-shouldn't have "2025" dissolve into itself. Holding it still isn't enough
-though. The alpha threshold has to span both layers to fuse them, so anything
-inside it gets thresholded whether it's moving or not, and a held word
-visibly thickens for the length of the morph. It needed a third copy living
-outside the filter entirely.
+**List navigation has to reverse the deal, not the array.** The column is in
+`PROJECTS` order, while planes are in fan order and wear atlas cells through
+`cellOf(signedOffset(i))`. List clicks search that same mapping before calling
+`pick()`; using the project index as a plane index would send every other row
+to the wrong side of the ring.
 
 ## Where it stops
 
 The idea works but it isn't finished.
 
-- Clicking a card centres it. It doesn't open anything yet, so the "View" tag
-  is writing a cheque the project can't cash.
-- No reduced-motion path and no keyboard control.
+- No reduced-motion path.
 - The images are placeholders and they aren't mine. See
   [About the artwork](README.md#about-the-artwork).
 

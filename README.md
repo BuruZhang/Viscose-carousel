@@ -50,8 +50,7 @@ Then open <http://localhost:3000>.
 
 Built with Next.js 16 (App Router), React 19, Three.js, GSAP and Tailwind v4.
 
-> **PP Neue Montreal is bundled for development only** and is not licensed for
-> commercial use by this project. See [Fonts](#fonts).
+The UI uses Instrument Serif from Google Fonts; no new font binary is bundled.
 
 ## What you can interact with
 
@@ -61,6 +60,10 @@ Built with Next.js 16 (App Router), React 19, Three.js, GSAP and Tailwind v4.
   and string threads between them.
 - **Click an off-centre card** to turn the ring smoothly until it's at the
   front.
+- **Click the centred card** to open its project details; click outside or use
+  Escape to close them.
+- **Use the project list or arrow keys** to jump between projects. Enter opens
+  the centred project.
 - **On touch**, swipe to turn and press-and-hold for the hover effects — a
   finger has no hover state, so it sits behind a deliberate gesture.
 
@@ -94,7 +97,7 @@ ref`** button that fixes this in one click.
 | `fit`                    | reference window, scale clamps, the two responsive breakpoints |
 | `shape`                  | card size, count, ring radius, corner, art crossfade           |
 | `timing` / `stage`       | the entry animation                                            |
-| `meta`                   | the type either side of the ring, and its morph                |
+| `meta`                   | the type either side of the ring, and its short transition     |
 | `pointer` / `side cards` | how the ring reacts to a cursor                                |
 | `honey`                  | the threads between cards                                      |
 | `glass`                  | the refracting lip along the top and bottom edges              |
@@ -127,35 +130,23 @@ people's work** collected to build the layout against. See
 
 ### Fonts
 
-Three families, declared in `app/globals.css` and looked up **by name** from
-`components/ring/params.js` — so if you swap one, change it in both places.
+Instrument Serif is loaded once in the root layout from
+[Google Fonts](https://fonts.google.com/specimen/Instrument+Serif) with
+`display=swap`, then used by every UI surface: the intro, metadata, loader,
+project list, detail overlay and shader-rendered View tag. Its family name is
+looked up from `components/ring/params.js`, so the Google Fonts family and the
+parameter strings must stay in sync.
 
-| Family           | Used for                               | Weights  | Licence                                                |
-| ---------------- | -------------------------------------- | -------- | ------------------------------------------------------ |
-| Satoshi          | project name, discipline, index column | 400, 500 | [Fontshare](https://fontshare.com/fonts/satoshi), free |
-| Geist            | number, year, load counter             | 400      | [OFL](https://github.com/vercel/geist-font)            |
-| PP Neue Montreal | intro heading, cursor tag              | 400      | Pangram Pangram, **commercial**                        |
-
-> [!IMPORTANT]
-> **PP Neue Montreal is not licensed by this project.** It is a commercial
-> typeface from [Pangram Pangram](https://pangrampangram.com/products/neue-montreal)
-> and the file is included here **for local development and evaluation only**.
-> It is **not** covered by this repo's MIT licence and **must not be used for
-> commercial purposes**. If you ship anything with it, buy your own licence —
-> or swap `textFont` in `params.js` for Satoshi, which is free for commercial
-> work and already included.
-
-Satoshi and Geist are both free to redistribute and use commercially.
-
-> Fonts are served as `.otf`/`.ttf` (~340 KB total). Converting to `woff2`
-> would cut that by roughly 60% — worth doing before this goes anywhere real.
+Instrument Serif is distributed under the SIL Open Font License 1.1. The
+commercial PP Neue Montreal file used by earlier revisions is not included.
 
 ## How it's put together
 
 ```
 app/
   page.js            renders <Carousel />
-  globals.css        Tailwind, @font-face, page background
+  layout.js          metadata and the Instrument Serif stylesheet
+  globals.css        Tailwind, global type and page background
 
 components/
   Carousel.jsx      the component — renderer, resize, input, per-frame
@@ -208,12 +199,8 @@ and the handful of things here that look like bugs but aren't — see
 This is a work in progress, published because the rendering approach might be
 useful to someone. Known gaps:
 
-- **Clicking a card centres it but doesn't open anything.** The "View" tag
-  promises a destination that doesn't exist yet.
 - **No reduced-motion support.** Six seconds of animated blur with no escape
   hatch.
-- **No keyboard control.** Arrow keys should step the ring; the project column
-  can't be clicked to jump.
 - **Phone widths are approximate.** The tight breakpoint was tuned at the 640
   end of its range and drifts below ~500px.
 - **No tests.** `npm run build` and `npm run lint` are the whole safety net,
@@ -232,9 +219,6 @@ Issues and pull requests are welcome.
 
 ## Credits
 
-- The gooey text morph — two blurred copies fused through an SVG alpha
-  threshold — is a widely circulated CodePen technique, adapted here to run
-  one-shot per card change instead of on a loop.
 - Simplex noise in the ring shader is
   [webgl-noise](https://github.com/ashima/webgl-noise) by Ian McEwan (Ashima
   Arts) and Stefan Gustavson, MIT.
@@ -262,5 +246,5 @@ and are not claims about who made what.
 > like it removed, please [open an issue](../../issues) and I'll sort it out
 > straight away.
 
-The bundled PP Neue Montreal is likewise not licensed by this project — see
-[Fonts](#fonts).
+The former PP Neue Montreal development font is not distributed by this
+revision; see [Fonts](#fonts).

@@ -136,13 +136,10 @@ reads 100, and nothing else opens that gate. The counter reads
 `min(load progress, birth progress)` so it cannot finish early and leave a
 number sitting on 100 waiting for a condition nobody told the viewer about.
 
-**The meta morph needs three rows per side, not two.** Two stacked copies melt
-into each other through an alpha threshold. The threshold must span both layers
-for them to fuse, so anything inside it gets thresholded whether it is moving
-or not — a word carried over unchanged (the same year twice running) would
-visibly thicken for the length of the morph. Hence a third row outside the
-filtered subtree. All three rows always carry all the words, painted or not,
-because the row is what positions the others.
+**The DOM metadata is intentionally not gooey.** Each side uses one row: fade
+and translate up by 6px, swap the two strings, then fade in from 6px below.
+There is no blur, SVG threshold or DOM goo filter. The WebGL card goo and honey
+threads are unrelated and remain part of the shader.
 
 **The side-card focus is one frame stale, deliberately.** The hit test that
 decides which card is hovered runs _inside_ the layout loop, but every plane
@@ -194,25 +191,17 @@ regresses: blank after a long dev session, fine after a hard reload.
 Listed roughly by how much they matter, so an agent picking up work knows what
 is missing versus what is deliberate.
 
-1. **Clicking a card centres it but nothing opens.** The "View" tag promises a
-   destination that does not exist. `pick()` returns early when the card is
-   already at the front — that early return is where navigation belongs.
-2. **Fonts are `.otf`/`.ttf`, ~340 KB.** Converting to `woff2` would cut that
-   by roughly 60%. PP Neue Montreal is also gitignored, so the heading falls
-   back on a fresh clone — see below.
-3. **The art is webp but still oversized.** ~3.3 MB across eighteen files. The
+1. **The art is webp but still oversized.** ~3.3 MB across eighteen files. The
    atlas downsamples every one to a 512px cell, so resizing the sources to
    match would cut it again by a large margin.
-4. **`prefers-reduced-motion` is unhandled.** Six seconds of animated blur with
+2. **`prefers-reduced-motion` is unhandled.** Six seconds of animation with
    no escape hatch.
-5. **No keyboard control.** Arrow keys should step the ring; the project column
-   is `pointer-events-none` and cannot be clicked to jump.
-6. **All the sample data is placeholder.** Every `type` and `year` in
+3. **All the sample data is placeholder.** Every `type` and `year` in
    `projects.js` is invented and names marked `(*)` are guesses. The images
    are other people's work, collected from Behance to build the layout
    against — not the author's, not licensed, and flagged as such in the README
    and LICENSE. Do not present them as portfolio work or strip those notices.
-7. **Phone widths are approximate.** The `tight` band was tuned at the 640 end
+4. **Phone widths are approximate.** The `tight` band was tuned at the 640 end
    of its range. Below ~500px `minScale` pins the ring's size while `posX`
    keeps scaling, so the front card drifts back toward centre.
 
@@ -220,12 +209,10 @@ is missing versus what is deliberate.
 
 Two things to respect when adding files.
 
-**PP Neue Montreal is bundled but not licensed.** `public/ppneuemontreal-book.otf`
-is a commercial Pangram Pangram face, kept in the repo so the design renders
-during development. It is called out in the README and LICENSE as development
-only, not for commercial use. Do not quietly widen its use, do not remove the
-notices, and if you swap the heading to a free face, take the file out with it.
-Satoshi (ITF Free Font Licence) and Geist (OFL) have no such restriction.
+**PP Neue Montreal is not distributed.** It is a commercial Pangram Pangram
+face and no rights to it are granted here. The UI loads the OFL-licensed
+Instrument Serif from Google Fonts instead. Satoshi (ITF Free Font Licence)
+and Geist (OFL) remain licensed legacy assets but are not primary UI fonts.
 
 **Keep third-party attribution intact.** The simplex noise in
 `planeShaders.js` carries an MIT notice that has to travel with the code. If
@@ -236,13 +223,22 @@ Source is MIT. The contents of `public/` are explicitly _not_ covered — see
 `LICENSE`.
 
 Font families are looked up **by name**: the strings in `params.js`
-(`nameFont`, `idxFont`, `textFont`) have to match a `@font-face` family in
-`app/globals.css`, and the `textFont` dropdown in `gui.js` lists them a third
-time. A name with no matching block falls back to system sans silently, which
-looks like a rendering bug rather than a missing file.
+(`nameFont`, `idxFont`, `textFont`) have to match the Google Fonts family
+loaded in `app/layout.js`, and the `textFont` dropdown in `gui.js` lists it a
+third time. A mismatch falls back silently and looks like a rendering bug.
 
 ## Dead files — safe to delete
 
 - `components/TwoPlaneMorph.jsx` — an earlier experiment, nothing imports it.
 - `shader` (repo root, no extension) — a 13 KB paste of somebody's component
   library docs. Not code, not referenced.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
