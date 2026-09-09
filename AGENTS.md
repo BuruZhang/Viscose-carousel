@@ -1,5 +1,14 @@
 # AGENTS.md
 
+## Multi-device handoff
+
+Read `HANDOFF.md` before continuing work. Follow `docs/MULTI_DEVICE.md` when
+the user says "同步项目，继续上次工作" or "保存进度，准备换设备".
+Resolve paths from the current repository root; never assume another device's
+absolute path. Preserve local changes and stop on divergent or unrelated
+history rather than forcing a reset, push, or merge. Keep handoff notes current
+when preparing an explicitly requested device handoff.
+
 Working notes for this repo. Read this before changing anything under
 `components/` — most of the code is one WebGL machine and a lot of it is
 non-obvious in ways that look like bugs.
